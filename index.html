@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nutrition & Sleep Kiosk</title>
+  <style>
+  /* Restored dark touchscreen-friendly theme */
+  :root{
+    --bg:#071025;
+    --card:#0b2136;
+  --accent:#2dd4bf;
+    --muted:#9aa6b2;
+    --text:#e6eef7;
+  --quiz-blue:#1e3a8a; /* darker blue for quiz text */
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Helvetica Neue", Arial;color:var(--text);background:linear-gradient(180deg,#071025 0%, #071430 100%)}
+  .app-header{padding:24px;text-align:center}
+  .app-header h1{margin:0;font-size:28px}
+  .subtitle{margin:6px 0 0;color:var(--muted)}
+  .container{max-width:1200px;margin:0 auto;padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-bottom:20px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);padding:20px;border-radius:14px;text-align:left;cursor:pointer;min-height:140px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:18px;transition:transform .18s ease,box-shadow .18s ease}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p{margin:0;color:var(--muted)}
+  /* subtle card float animation to make cards feel interactive */
+  @keyframes card-breathe { 0%{transform:translateY(0)}50%{transform:translateY(-4px)}100%{transform:translateY(0)} }
+  .card:hover{transform:translateY(-8px);box-shadow:0 22px 48px rgba(2,6,23,0.32)}
+  /* Quiz card text color set to a darker blue */
+  .quiz-card h2,
+  .quiz-card p { color: #1e40af; font-weight:600; animation: none; }
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p{margin:0;color:var(--muted)}
+  .quiz-card{background:linear-gradient(90deg,var(--accent),#60a5fa);color:#042027}
+  .content{background:rgba(255,255,255,0.02);border-radius:12px;padding:18px;min-height:220px;border:1px solid rgba(255,255,255,0.03)}
+  /* hero removed (images replaced with cleaner layout) */
+
+  /* Quiz option buttons: prominent and animated */
+  .option{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:1px solid rgba(255,255,255,0.06);padding:14px 16px;border-radius:12px;margin:10px 0;font-size:16px;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+  .option:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(13,42,58,0.32);background:linear-gradient(90deg, rgba(45,212,191,0.06), rgba(96,165,250,0.03));}
+  /* entrance animation for options when rendered */
+  @keyframes option-entrance { from {opacity:0; transform:translateY(6px)} to {opacity:1; transform:translateY(0)} }
+  .option{animation: option-entrance .36s ease both}
+  @media (prefers-reduced-motion: reduce){ .option, .card{animation:none;transition:none} }
+  .app-footer{padding:12px;text-align:center;color:var(--muted)}
+  .btn{background:var(--accent);border:none;color:#042027;padding:12px 18px;border-radius:10px;font-size:16px;margin:6px}
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.6);padding:24px}
+  .modal[aria-hidden="false"]{display:flex}
+  .modal-content{background:linear-gradient(180deg,#071229,#082036);padding:18px;border-radius:12px;width:100%;max-width:760px;position:relative}
+  .close{position:absolute;right:12px;top:12px;background:transparent;border:none;color:var(--muted);font-size:20px}
+  .quiz-controls{display:flex;justify-content:flex-end;margin-top:12px}
+  @media (max-width:700px){.grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <h1>Nutrition & Sleep Kiosk</h1>
+    <p class="subtitle">Tap a topic to learn how food affects sleep, focus, mood, and recovery.</p>
+  </header>
+
+  <main class="container">
+    <section class="grid" aria-label="Topics">
+  <a class="card" href="?topic=sleep" aria-labelledby="sleep-title">
+        <h2 id="sleep-title">Sleep</h2>
+        <p>How nutrition affects rest & recovery</p>
+      </a>
+
+  <a class="card" href="?topic=focus" aria-labelledby="focus-title">
+        <h2 id="focus-title">Focus</h2>
+        <p>Nutrition for concentration and mental energy</p>
+      </a>
+
+  <a class="card" href="?topic=mood" aria-labelledby="mood-title">
+        <h2 id="mood-title">Mood & Mental Energy</h2>
+        <p>Links between nutrients and mood</p>
+      </a>
+
+  <a class="card" href="?topic=superfoods" aria-labelledby="superfoods-title">
+        <h2 id="superfoods-title">Superfoods & Nutrients</h2>
+        <p>Practical food examples: omega-3, magnesium, iron, vitamin D</p>
+      </a>
+
+  <a class="card quiz-card" href="?quiz=1">
+        <h2>Quick Quiz</h2>
+        <p>Answer 5 questions and get personalized suggestions</p>
+      </a>
+    </section>
+
+    <section id="content" class="content" aria-live="polite">
+      <h2>Welcome</h2>
+      <p>Use the tiles to explore how specific nutrients affect sleep, focus, mood and recovery. Tap "Quick Quiz" to get tailored recommendations based on your answers.</p>
+    </section>
+  </main>
+
+  <!-- Quiz modal / panel -->
+  <div id="quiz" class="modal" role="dialog" aria-hidden="true" aria-labelledby="quizTitle">
+    <div class="modal-content">
+      <button class="close" id="close-quiz" aria-label="Close quiz">✕</button>
+      <h2 id="quizTitle">Wellness Quiz</h2>
+      <div id="quiz-body"></div>
+      <div id="quiz-controls" class="quiz-controls">
+        <button id="prev-btn" class="btn" disabled>Previous</button>
+        <button id="next-btn" class="btn">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <small>Educational kiosk — not a substitute for medical advice. If you're concerned about symptoms, consult a healthcare provider.</small>
+  </footer>
+
+  <script>
+  // Inlined script: topics, enriched content, hash router, and quiz logic
+  const TOPICS = {
+    sleep: {
+      title: 'Sleep & Nutrition',
+  html: `<div class="hero" aria-hidden="true"><svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#09203f" stop-opacity="0.06"/><stop offset="1" stop-color="#0f1724" stop-opacity="0.06"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g1)" rx="10"/></svg></div><h2>Sleep & Nutrition</h2>
+  <p>Research indicates nutrients like magnesium, vitamin D, iron, and omega-3s influence sleep quality and circadian regulation. Diets high in processed foods and added sugars are associated with poorer sleep metrics.</p>
+      <h3>Foods & additions to support sleep</h3>
+      <ul>
+        <li><strong>Magnesium:</strong> spinach, pumpkin seeds, almonds, black beans — supports GABA activity and muscle relaxation.</li>
+        <li><strong>Vitamin D:</strong> salmon, fortified milk, safe sunlight exposure — receptors in sleep-regulating brain regions.</li>
+        <li><strong>Omega-3 (DHA):</strong> fatty fish, walnuts, chia — linked to improved sleep efficiency in trials.</li>
+        <li><strong>Balanced carbs + protein:</strong> a small snack combining protein and low-GI carbs can prevent late-night energy dips without spiking blood sugar.</li>
+      </ul>
+      <h3>Practical tips</h3>
+      <ol>
+        <li>Avoid heavy or sugary meals and caffeine within 2-3 hours of bedtime.</li>
+        <li>Include magnesium-rich foods across the day; consider an evening snack with nuts or seeds.</li>
+        <li>Prioritize morning sunlight and regular activity to help circadian rhythm and vitamin D status.</li>
+      </ol>`
+    },
+    focus: {
+      title: 'Focus & Cognitive Performance',
+  html: `<div class="hero" aria-hidden="true"><svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMid meet"><rect width="100%" height="100%" fill="url(#g1)" rx="10"/></svg></div><h2>Focus & Cognitive Performance</h2>
+  <p>The brain relies on steady energy and micronutrients: iron, B-vitamins, omega-3s, and hydration are commonly linked to attention, memory, and processing speed.</p>
+      <h3>Foods to support focus</h3>
+      <ul>
+        <li><strong>Iron-rich:</strong> lean red meat, spinach, lentils — combine with vitamin C (citrus, bell peppers) to boost absorption.</li>
+        <li><strong>B-vitamins:</strong> whole grains, eggs, legumes — support energy metabolism.</li>
+        <li><strong>Omega-3s:</strong> salmon, sardines, flax, walnuts — support neural membrane function.</li>
+        <li><strong>Low-GI carbs & protein:</strong> oats, fruit, yogurt, nuts — steady glucose for the brain.</li>
+      </ul>
+      <h3>Practical tips</h3>
+      <ol>
+        <li>Include protein and whole-food carbs at breakfast to avoid mid-morning dips.</li>
+        <li>Check iron status if you experience persistent fatigue or memory problems.</li>
+        <li>Stay hydrated and avoid excessive simple sugars that cause energy crashes.</li>
+      </ol>`
+    },
+    mood: {
+      title: 'Mood & Mental Energy',
+  html: `<div class="hero" aria-hidden="true"><svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMid meet"><rect width="100%" height="100%" fill="url(#g1)" rx="10"/></svg></div><h2>Mood & Mental Energy</h2>
+  <p>Evidence links omega-3s, magnesium, zinc, B-vitamins, and vitamin D with mood regulation. Diet quality, variety, and consistency matter more than single "superfoods" alone.</p>
+      <h3>Foods that support mood</h3>
+      <ul>
+        <li><strong>Omega-3s:</strong> oily fish, walnuts — anti-inflammatory and supportive of neurotransmitter function.</li>
+        <li><strong>B-vitamins & folate:</strong> leafy greens, legumes, whole grains — important for neurotransmitter synthesis.</li>
+        <li><strong>Zinc & magnesium:</strong> seeds, nuts, whole grains, legumes — deficiencies linked to low mood and fatigue.</li>
+      </ul>
+      <h3>Practical tips</h3>
+      <ol>
+        <li>Prioritize whole foods and variety to cover multiple micronutrients.</li>
+        <li>If mood symptoms are persistent, consider evaluating nutrient status (B12, iron, vitamin D) with a professional.</li>
+      </ol>`
+    },
+    superfoods: {
+      title: 'Superfoods & Key Nutrients',
+  html: `<div class="hero" aria-hidden="true"><svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMid meet"><rect width="100%" height="100%" fill="url(#g1)" rx="10"/></svg></div><h2>Practical, nutrient-dense foods</h2>
+  <p>There is no single magic food, but these nutrient-dense options are consistently helpful:</p>
+      <ul>
+        <li><strong>Fatty fish (salmon, mackerel):</strong> DHA/EPA omega-3s for brain and sleep support.</li>
+        <li><strong>Leafy greens (spinach, kale):</strong> magnesium, folate, iron (non-heme).</li>
+        <li><strong>Nuts & seeds:</strong> magnesium, healthy fats, and small proteins.</li>
+        <li><strong>Legumes & beans:</strong> iron, fiber, B-vitamins.</li>
+        <li><strong>Fortified dairy or plant milks:</strong> vitamin D and calcium.</li>
+      </ul>
+      <h3>How to use them</h3>
+      <ol>
+        <li>Aim for 2–3 servings of oily fish per week or plant sources/supplements if needed.</li>
+        <li>Pair iron sources with vitamin C-rich foods to improve absorption.</li>
+        <li>Focus on variety and consistent intake rather than single "superfood" fixes.</li>
+      </ol>`
+    }
+  };
+
+  // Router: render based on query params (topic or quiz) so each tile navigates to a separate URL
+  function getQueryParams(){
+    const qs = new URLSearchParams(location.search);
+    return Object.fromEntries(qs.entries());
+  }
+
+  function renderRoute(){
+    const params = getQueryParams();
+    const content = document.getElementById('content');
+    const grid = document.querySelector('.grid');
+    if(!content) return;
+    // If a topic param exists, render separate page view and hide the grid
+      if(params.topic){
+      if(grid) grid.style.display = 'none';
+      const topic = params.topic;
+          if(TOPICS[topic]){
+            content.innerHTML = TOPICS[topic].html + `<p><a href="#" id="back-topics">← Back to topics</a></p>`;
+            attachBackHandler();
+      } else {
+            content.innerHTML = `<h2>Not found</h2><p>Topic not recognized. <a href="#" id="back-topics">Back</a></p>`;
+            attachBackHandler();
+      }
+      return;
+    }
+    // Quiz param
+    if(params.quiz){
+      if(grid) grid.style.display = 'none';
+      renderQuizPage(content);
+      return;
+    }
+    // default home view
+      if(grid) grid.style.display = '';
+      content.innerHTML = `<h2>Welcome</h2><p>Use the tiles to explore how specific nutrients affect sleep, focus, mood and recovery. Click a tile to open its dedicated page.</p>`;
+      attachBackHandler();
+  }
+
+    // Attach back button behavior to return to topic grid without reloading
+    function attachBackHandler(){
+      const b = document.getElementById('back-topics');
+      if(!b) return;
+      b.addEventListener('click', (e)=>{
+        e.preventDefault();
+        // remove query params in a way that works for file:// and hosted URLs
+        try{
+          const base = location.href.split('?')[0];
+          history.replaceState(null, '', base);
+        } catch(err){
+          // fallback: set pathname
+          history.replaceState(null, '', location.pathname);
+        }
+        // re-render route (will show home grid)
+        renderRoute();
+      });
+    }
+
+  // Render quiz in content area (standalone page)
+  function renderQuizPage(content){
+    state = {answers:{}, index:0};
+  content.innerHTML = `<h2 style="margin-top:0">Wellness Quiz</h2><div id="quiz-body"></div><div id="quiz-controls" class="quiz-controls"><button id="prev-btn" class="btn" disabled>Previous</button><button id="next-btn" class="btn">Next</button></div><div style="margin-top:14px;text-align:left"><a class="btn" href="#" id="back-topics">← Back to topics</a></div>`;
+  document.getElementById('prev-btn').addEventListener('click', onPrev);
+  document.getElementById('next-btn').addEventListener('click', onNext);
+  attachBackHandler();
+    renderQuestion();
+  }
+
+  const quizQuestions = [
+    {id:'q1', text:'How often do you feel rested after a night\'s sleep?', options:[
+      {text:'Always or most nights', value:0},
+      {text:'Sometimes', value:1},
+      {text:'Rarely', value:2}
+    ]},
+    {id:'q2', text:'Do you experience brain fog or difficulty concentrating?', options:[
+      {text:'Never', value:0},
+      {text:'Occasionally', value:1},
+      {text:'Often', value:2}
+    ]},
+    {id:'q3', text:'Do you frequently feel fatigued despite rest?', options:[
+      {text:'No', value:0},
+      {text:'Some days', value:1},
+      {text:'Yes', value:2}
+    ]},
+    {id:'q4', text:'How often do you consume oily fish or a reliable omega-3 source?', options:[
+      {text:'2+ times/week', value:0},
+      {text:'Once a week', value:1},
+      {text:'Rarely/never', value:2}
+    ]},
+    {id:'q5', text:'Do you have heavy meals close to bedtime or consume caffeine late?', options:[
+      {text:'No', value:0},
+      {text:'Sometimes', value:1},
+      {text:'Yes', value:2}
+    ]}
+  ];
+
+  let state = {answers: {}, index:0};
+
+  function init(){
+    try{
+      console.log('Kiosk init');
+      const cards = document.querySelectorAll('.card');
+      cards.forEach(btn=>{
+        // support click and touch
+        btn.addEventListener('click', onTopicClick);
+        btn.addEventListener('touchend', (ev)=>{ ev.preventDefault(); onTopicClick({currentTarget: btn}); });
+      });
+
+      const startQuiz = document.getElementById('start-quiz');
+      if(startQuiz) startQuiz.addEventListener('click', openQuiz);
+      const closeQuizBtn = document.getElementById('close-quiz');
+      if(closeQuizBtn) closeQuizBtn.addEventListener('click', closeQuiz);
+
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
+      if(prevBtn) prevBtn.addEventListener('click', onPrev);
+      if(nextBtn) nextBtn.addEventListener('click', onNext);
+
+      console.log('Event listeners attached:', cards.length, 'cards');
+    } catch(err){
+      console.error('Init error', err);
+    }
+  // handle routing
+  window.addEventListener('hashchange', renderRoute);
+  renderRoute();
+  }
+
+  function onTopicClick(e){
+    try{
+      const key = e.currentTarget.dataset.key;
+      console.log('Topic clicked', key);
+      if(!key){ console.warn('No data-key found on clicked element', e.currentTarget); return; }
+      if(TOPICS[key]){
+        const content = document.getElementById('content');
+        if(!content){ console.error('No #content element found'); return; }
+        content.innerHTML = TOPICS[key].html;
+        content.querySelectorAll('li').forEach(li=>li.tabIndex=0);
+        // move focus for accessibility
+        content.focus && content.focus();
+      } else {
+        console.warn('No topic configured for key', key);
+      }
+    } catch(err){ console.error('onTopicClick error', err); }
+  }
+
+  function openQuiz(){
+    state = {answers:{}, index:0};
+    document.getElementById('quiz').setAttribute('aria-hidden','false');
+    renderQuestion();
+  }
+  function closeQuiz(){
+    document.getElementById('quiz').setAttribute('aria-hidden','true');
+  }
+
+  function renderQuestion(){
+    const q = quizQuestions[state.index];
+    const body = document.getElementById('quiz-body');
+    body.innerHTML = '';
+    const qEl = document.createElement('div');
+    qEl.className = 'quiz-question';
+    qEl.innerHTML = `<h3>${q.text}</h3>`;
+    q.options.forEach((opt, idx)=>{
+      const b = document.createElement('button');
+      b.className = 'btn option';
+      b.textContent = opt.text;
+      b.addEventListener('click', ()=>{
+        state.answers[q.id] = opt.value;
+        if(state.index < quizQuestions.length-1){ state.index++; renderQuestion(); }
+        else { showResults(); }
+      });
+      qEl.appendChild(b);
+    });
+    body.appendChild(qEl);
+    document.getElementById('prev-btn').disabled = state.index===0;
+    document.getElementById('next-btn').textContent = state.index===quizQuestions.length-1? 'Finish' : 'Next';
+  }
+
+  function onPrev(){ if(state.index>0){ state.index--; renderQuestion(); } }
+  function onNext(){
+    const q = quizQuestions[state.index];
+    if(state.answers[q.id]!==undefined){
+      if(state.index < quizQuestions.length-1){ state.index++; renderQuestion(); }
+      else showResults();
+    } else { alert('Please select an option to continue.'); }
+  }
+
+  function showResults(){
+    const total = Object.values(state.answers).reduce((s,v)=>s+v,0);
+    const body = document.getElementById('quiz-body');
+    body.innerHTML = '';
+    const summary = document.createElement('div');
+    summary.innerHTML = `<h3>Your results</h3><p>Score: ${total} (higher score indicates more signs of sleep/focus issues)</p>`;
+    const recs = [];
+    if(total>=6){
+      recs.push('<strong>Consider:</strong> checking iron status, increasing magnesium-rich foods (leafy greens, nuts), reviewing vitamin D exposure, and reducing late-night caffeine and heavy meals.');
+      recs.push('Try adding oily fish or algae sources of omega-3s a few times weekly.');
+      recs.push('If symptoms persist, consult a healthcare provider for blood tests and personalized advice.');
+    } else if(total>=3){
+      recs.push('Small changes may help: prioritize consistent meal timing, add magnesium sources (nuts, seeds), and include vitamin D-rich foods or sunlight exposure.');
+      recs.push('Aim for regular oily fish (or supplements) to support sleep and cognition.');
+    } else {
+      recs.push('Your answers suggest few current issues. Keep a balanced diet with fruits, vegetables, whole grains, and regular meals.');
+      recs.push('Maintain good sleep habits: consistent bedtime, limit caffeine late, and stay active during the day.');
+    }
+    const ul = document.createElement('div');
+    ul.innerHTML = recs.map(r=>`<p>${r}</p>`).join('');
+    body.appendChild(summary);
+    body.appendChild(ul);
+    document.getElementById('quiz-controls').innerHTML = '<button id="close-final" class="btn">Close</button>';
+    document.getElementById('close-final').addEventListener('click', ()=>{
+      closeQuiz();
+      document.getElementById('quiz-controls').innerHTML = `<button id="prev-btn" class="btn" disabled>Previous</button><button id="next-btn" class="btn">Next</button>`;
+      document.getElementById('prev-btn').addEventListener('click', onPrev);
+      document.getElementById('next-btn').addEventListener('click', onNext);
+    });
+  }
+
+  // Attach init on DOMContentLoaded and on load as a fallback for some kiosk browsers
+  document.addEventListener('DOMContentLoaded', init);
+  window.addEventListener('load', init);
+  </script>
+</body>
+
+</html>
